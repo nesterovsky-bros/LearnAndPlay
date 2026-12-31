@@ -35,6 +35,26 @@
     padding: 25px;
     text-align: center;
   }
+  .lang-switch {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .lang-btn {
+    padding: 4px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: transparent;
+    color: #6b7280;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .lang-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+  }
   .tabs {
     display: flex;
     gap: 8px;
@@ -75,10 +95,9 @@
     align-items: center;
     margin: 15px 0;
   }
-  .word-he {
+  .word-native {
     font-size: 32px;
     font-weight: bold;
-    direction: rtl;
     margin-bottom: 10px;
     color: #111827;
   }
@@ -195,11 +214,16 @@
 <body>
 
 <div class="container">
+  <div class="lang-switch">
+    <button class="lang-btn" data-lang="he">עברית</button>
+    <button class="lang-btn" data-lang="ru">Русский</button>
+  </div>
+
   <div class="tabs">
-    <button class="tab active" data-mode="meaning">מעברית לאנגלית</button>
-    <button class="tab" data-mode="english-to-hebrew">מאנגלית לעברית</button>
-    <button class="tab" data-mode="spelling">איות</button>
-    <button class="tab" data-mode="pronunciation">הגייה</button>
+    <button class="tab active" data-mode="meaning"></button>
+    <button class="tab" data-mode="english-to-native"></button>
+    <button class="tab" data-mode="spelling"></button>
+    <button class="tab" data-mode="pronunciation"></button>
   </div>
 
   <div class="stats">
@@ -212,89 +236,176 @@
 
 <script>
 const words = [
-  { en: "Listening", he: "הבנת הנשמע" },
-  { en: "Kitchen", he: "מטבח" },
-  { en: "Cupboard", he: "ארון" },
-  { en: "Street", he: "רחוב" },
-  { en: "Shopping bags", he: "שקיות קניות" },
-  { en: "Bedroom", he: "חדר שינה" },
-  { en: "Toys", he: "צעצועים" },
-  { en: "Roof", he: "גג" },
-  { en: "Point at", he: "להצביע על" },
-  { en: "Messy room", he: "חדר מבולגן" },
-  { en: "Clothes", he: "בגדים" },
-  { en: "Floor", he: "רצפה" },
-  { en: "Bridge", he: "גשר" },
-  { en: "River", he: "נהר" },
-  { en: "Bees", he: "דבורים" },
-  { en: "Tree trunk", he: "גזע עץ" },
-  { en: "Leaves", he: "עלים" },
-  { en: "Fall", he: "ליפול" },
-  { en: "Pick up", he: "להרים / לאסוף" },
-  { en: "Rubbish", he: "אשפה" },
-  { en: "Throw", he: "לזרוק" },
-  { en: "Flowers", he: "פרחים" },
-  { en: "Grass", he: "דשא" },
-  { en: "Path", he: "שביל" },
-  { en: "Fresh air", he: "אוויר צח" },
-  { en: "Breathe", he: "לנשום" },
-  { en: "Environment", he: "סביבה" },
-  { en: "Reading", he: "הבנת הנקרא" },
-  { en: "Penguins", he: "פינגווינים" },
-  { en: "Pandas", he: "דובי פנדה" },
-  { en: "Birds", he: "ציפורים" },
-  { en: "Bears", he: "דובים" },
-  { en: "Wings", he: "כנפיים" },
-  { en: "Ice", he: "קרח" },
-  { en: "Fly", he: "לעוף" },
-  { en: "Swim", he: "לשחות" },
-  { en: "Special", he: "מיוחד" },
-  { en: "Feet", he: "כפות רגליים" },
-  { en: "Fish", he: "דגים" },
-  { en: "Problem", he: "בעיה" },
-  { en: "Always", he: "תמיד" },
-  { en: "Find", he: "למצוא" },
-  { en: "Changing", he: "משתנה" },
-  { en: "Warm water", he: "מים חמים" },
-  { en: "Cold water", he: "מים קרים" },
-  { en: "Far", he: "רחוק" },
-  { en: "New homes", he: "בתים חדשים" },
-  { en: "Forests", he: "יערות" },
-  { en: "Bamboo", he: "במבוק" },
-  { en: "Plants", he: "צמחים" },
-  { en: "Twelve hours", he: "שתים עשרה שעות" },
-  { en: "Every day", he: "בכל יום" },
-  { en: "Strong teeth", he: "שיניים חזקות" },
-  { en: "Climb trees", he: "לטפס על עצים" },
-  { en: "Two thousand", he: "אלפיים" },
-  { en: "World", he: "עולם" },
-  { en: "Only", he: "רק" },
-  { en: "Cut down", he: "לכרות" },
-  { en: "Build", he: "לבנות" },
-  { en: "Food", he: "מזון" },
-  { en: "Hurt", he: "לפגוע" },
-  { en: "Look for", he: "לחפש" },
-  { en: "Different", he: "שונה" },
-  { en: "Need", he: "להזדקק" },
-  { en: "The same", he: "אותו הדבר" },
-  { en: "Instructions", he: "הוראות במבחן" },
-  { en: "Listen and number", he: "האזינו ומספרו" },
-  { en: "Read the text", he: "קראו את הטקסט" },
-  { en: "Answer the question", he: "ענו על השאלה" },
-  { en: "Write two things", he: "כתבו שני דברים" },
-  { en: "Circle the answer", he: "הקיפו את התשובה" },
-  { en: "True or false", he: "נכון או לא נכון" },
-  { en: "Tick the two answers", he: "סמנו את שתי התשובות הנכונות" }
+  { en: "Listening", he: "הבנת הנשמע", ru: "Понимание на слух" },
+  { en: "Kitchen", he: "מטבח", ru: "Кухня" },
+  { en: "Cupboard", he: "ארון", ru: "Шкаф" },
+  { en: "Street", he: "רחוב", ru: "Улица" },
+  { en: "Shopping bags", he: "שקיות קניות", ru: "Сумки для покупок" },
+  { en: "Bedroom", he: "חדר שינה", ru: "Спальня" },
+  { en: "Toys", he: "צעצועים", ru: "Игрушки" },
+  { en: "Roof", he: "גג", ru: "Крыша" },
+  { en: "Point at", he: "להצביע על", ru: "Показывать на" },
+  { en: "Messy room", he: "חדר מבולגן", ru: "Беспорядок в комнате" },
+  { en: "Clothes", he: "בגדים", ru: "Одежда" },
+  { en: "Floor", he: "רצפה", ru: "Пол" },
+  { en: "Bridge", he: "גשר", ru: "Мост" },
+  { en: "River", he: "נהר", ru: "Река" },
+  { en: "Bees", he: "דבורים", ru: "Пчёлы" },
+  { en: "Tree trunk", he: "גזע עץ", ru: "Ствол дерева" },
+  { en: "Leaves", he: "עלים", ru: "Листья" },
+  { en: "Fall", he: "ליפול", ru: "Падать" },
+  { en: "Pick up", he: "להרים / לאסוף", ru: "Поднимать / собирать" },
+  { en: "Rubbish", he: "אשפה", ru: "Мусор" },
+  { en: "Throw", he: "לזרוק", ru: "Бросать" },
+  { en: "Flowers", he: "פרחים", ru: "Цветы" },
+  { en: "Grass", he: "דשא", ru: "Трава" },
+  { en: "Path", he: "שביל", ru: "Тропинка" },
+  { en: "Fresh air", he: "אוויר צח", ru: "Свежий воздух" },
+  { en: "Breathe", he: "לנשום", ru: "Дышать" },
+  { en: "Environment", he: "סביבה", ru: "Окружающая среда" },
+  { en: "Reading", he: "הבנת הנקרא", ru: "Понимание прочитанного" },
+  { en: "Penguins", he: "פינגווינים", ru: "Пингвины" },
+  { en: "Pandas", he: "דובי פנדה", ru: "Панды" },
+  { en: "Birds", he: "ציפורים", ru: "Птицы" },
+  { en: "Bears", he: "דובים", ru: "Медведи" },
+  { en: "Wings", he: "כנפיים", ru: "Крылья" },
+  { en: "Ice", he: "קרח", ru: "Лёд" },
+  { en: "Fly", he: "לעוף", ru: "Летать" },
+  { en: "Swim", he: "לשחות", ru: "Плавать" },
+  { en: "Special", he: "מיוחד", ru: "Особенный" },
+  { en: "Feet", he: "כפות רגליים", ru: "Ноги" },
+  { en: "Fish", he: "דגים", ru: "Рыба" },
+  { en: "Problem", he: "בעיה", ru: "Проблема" },
+  { en: "Always", he: "תמיד", ru: "Всегда" },
+  { en: "Find", he: "למצוא", ru: "Находить" },
+  { en: "Changing", he: "משתנה", ru: "Меняющийся" },
+  { en: "Warm water", he: "מים חמים", ru: "Тёплая вода" },
+  { en: "Cold water", he: "מים קרים", ru: "Холодная вода" },
+  { en: "Far", he: "רחוק", ru: "Далеко" },
+  { en: "New homes", he: "בתים חדשים", ru: "Новые дома" },
+  { en: "Forests", he: "יערות", ru: "Леса" },
+  { en: "Bamboo", he: "במבוק", ru: "Бамбук" },
+  { en: "Plants", he: "צמחים", ru: "Растения" },
+  { en: "Twelve hours", he: "שתים עשרה שעות", ru: "Двенадцать часов" },
+  { en: "Every day", he: "בכל יום", ru: "Каждый день" },
+  { en: "Strong teeth", he: "שיניים חזקות", ru: "Крепкие зубы" },
+  { en: "Climb trees", he: "לטפס על עצים", ru: "Лазать по деревьям" },
+  { en: "Two thousand", he: "אלפיים", ru: "Две тысячи" },
+  { en: "World", he: "עולם", ru: "Мир" },
+  { en: "Only", he: "רק", ru: "Только" },
+  { en: "Cut down", he: "לכרות", ru: "Вырубать" },
+  { en: "Build", he: "לבנות", ru: "Строить" },
+  { en: "Food", he: "מזון", ru: "Пища" },
+  { en: "Hurt", he: "לפגוע", ru: "Вредить" },
+  { en: "Look for", he: "לחפש", ru: "Искать" },
+  { en: "Different", he: "שונה", ru: "Другой" },
+  { en: "Need", he: "להזדקק", ru: "Нуждаться" },
+  { en: "The same", he: "אותו הדבר", ru: "То же самое" },
+  { en: "Instructions", he: "הוראות במבחן", ru: "Инструкции к заданию" },
+  { en: "Listen and number", he: "האזינו ומספרו", ru: "Послушайте и пронумеруйте" },
+  { en: "Read the text", he: "קראו את הטקסט", ru: "Прочитайте текст" },
+  { en: "Answer the question", he: "ענו על השאלה", ru: "Ответьте на вопрос" },
+  { en: "Write two things", he: "כתבו שני דברים", ru: "Напишите две вещи" },
+  { en: "Circle the answer", he: "הקיפו את התשובה", ru: "Обведите ответ" },
+  { en: "True or false", he: "נכון או לא נכון", ru: "Верно или неверно" },
+  { en: "Tick the two answers", he: "סמנו את שתי התשובות הנכונות", ru: "Отметьте два правильных ответа" }
 ];
 
-const SPEECH_SUPPORTED = 'speechSynthesis' in window;
+const UI = {
+  he: {
+    dir: 'rtl',
+    htmlLang: 'he',
+    title: 'מתרגל מילים באנגלית',
+    tabs: {
+      'meaning': 'מעברית לאנגלית',
+      'english-to-native': 'מאנגלית לעברית',
+      'spelling': 'איות',
+      'pronunciation': 'הגייה'
+    },
+    counter: (i, n) => `מילה ${i} מתוך ${n}`,
+    score: s => `ניקוד: ${s}`,
+    next: 'המילה הבאה ➔',
+    nextShort: 'הבא',
+    prev: 'הקודם',
+    correct: 'נכון!',
+    wrong: answer => `לא נכון. התשובה הנכונה: ${answer}`,
+    answerIs: answer => `התשובה הנכונה: ${answer}`,
+    noSpeech: 'הדפדפן הזה אינו תומך בהקראת טקסט',
+    speakTitle: 'האזינו להגייה',
+    spellingHint: 'לחצו על הרמקול כדי לשמוע את המילה, והקלידו אותה למטה',
+    spellingPlaceholder: 'הקלידו מילה באנגלית',
+    check: 'בדיקה',
+    pronHint: 'לחצו על הרמקול כדי לשמוע את המילה באנגלית',
+    speakWordTitle: 'השמיעו את המילה',
+    record: 'הקלטה והשמעה חוזרת',
+    recRecording: 'מקליט למשך כשנייה וחצי...',
+    recNoSupport: 'הדפדפן אינו תומך בהקלטה והשמעה חוזרת',
+    recNoSound: 'לא נקלט קול. נסו שוב',
+    recLowLevel: 'לא נשמע קול מהמיקרופון. בדקו הרשאות ומיקרופון, או פתחו את התרגול ב‑Chrome',
+    recPlaying: 'משמיע את ההקלטה...',
+    recDone: 'ההקלטה הסתיימה',
+    micBlocked: 'הגישה למיקרופון חסומה. אשרו אותה בהגדרות הדפדפן ו‑Windows, או פתחו את התרגול ב‑Chrome',
+    micNotFound: 'לא נמצא מיקרופון זמין',
+    micBusy: 'המיקרופון בשימוש או חסום על ידי המערכת. סגרו אפליקציות אחרות ונסו שוב',
+    recFail: 'לא ניתן להקליט. בדקו את חיבור המיקרופון ונסו שוב'
+  },
+  ru: {
+    dir: 'ltr',
+    htmlLang: 'ru',
+    title: 'Тренажёр английских слов',
+    tabs: {
+      'meaning': 'С русского на английский',
+      'english-to-native': 'С английского на русский',
+      'spelling': 'Правописание',
+      'pronunciation': 'Произношение'
+    },
+    counter: (i, n) => `Слово ${i} из ${n}`,
+    score: s => `Очки: ${s}`,
+    next: 'Следующее слово ➔',
+    nextShort: 'Далее',
+    prev: 'Назад',
+    correct: 'Верно!',
+    wrong: answer => `Неверно. Правильный ответ: ${answer}`,
+    answerIs: answer => `Правильный ответ: ${answer}`,
+    noSpeech: 'Этот браузер не поддерживает озвучивание текста',
+    speakTitle: 'Послушайте произношение',
+    spellingHint: 'Нажмите на динамик, чтобы услышать слово, и напишите его ниже',
+    spellingPlaceholder: 'Введите английское слово',
+    check: 'Проверить',
+    pronHint: 'Нажмите на динамик, чтобы услышать слово по-английски',
+    speakWordTitle: 'Послушайте слово',
+    record: 'Запись и повтор',
+    recRecording: 'Идёт запись около полутора секунд...',
+    recNoSupport: 'Этот браузер не поддерживает запись и повтор',
+    recNoSound: 'Звук не записан. Попробуйте ещё раз',
+    recLowLevel: 'С микрофона не слышно звука. Проверьте разрешения и микрофон или откройте тренажёр в Chrome',
+    recPlaying: 'Воспроизведение записи...',
+    recDone: 'Запись завершена',
+    micBlocked: 'Доступ к микрофону заблокирован. Разрешите его в настройках браузера и Windows или откройте тренажёр в Chrome',
+    micNotFound: 'Микрофон не найден',
+    micBusy: 'Микрофон занят или заблокирован системой. Закройте другие приложения и попробуйте снова',
+    recFail: 'Не удалось записать. Проверьте микрофон и попробуйте снова'
+  }
+};
 
+const SPEECH_SUPPORTED = 'speechSynthesis' in window;
+const LANG_KEY = 'word-trainer-lang';
+
+let lang = localStorage.getItem(LANG_KEY) === 'ru' ? 'ru' : 'he';
 let currentMode = 'meaning';
 let queue = [];
 let index = 0;
 let score = 0;
 let answered = false;
 let attempted = 0;
+
+function ui() {
+  return UI[lang];
+}
+
+function native(item) {
+  return item[lang];
+}
 
 function speak(text) {
   if (!SPEECH_SUPPORTED) return;
@@ -328,6 +439,29 @@ function current() {
   return queue[index];
 }
 
+function applyLang() {
+  const t = ui();
+  document.documentElement.lang = t.htmlLang;
+  document.documentElement.dir = t.dir;
+  document.title = t.title;
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === lang);
+  });
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.textContent = t.tabs[tab.dataset.mode];
+  });
+  updateStats();
+}
+
+function setLang(newLang) {
+  if (newLang === lang) return;
+  lang = newLang;
+  localStorage.setItem(LANG_KEY, lang);
+  applyLang();
+  answered = false;
+  render();
+}
+
 function setMode(mode) {
   currentMode = mode;
   document.querySelectorAll('.tab').forEach(t => {
@@ -338,6 +472,10 @@ function setMode(mode) {
 
 document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => setLang(btn.dataset.lang));
 });
 
 function restart() {
@@ -369,8 +507,8 @@ function previousWord() {
 }
 
 function updateStats() {
-  document.getElementById('counter').innerText = `מילה ${index + 1} מתוך ${queue.length}`;
-  document.getElementById('score').innerText = `ניקוד: ${score}`;
+  document.getElementById('counter').innerText = ui().counter(index + 1, queue.length);
+  document.getElementById('score').innerText = ui().score(score);
 }
 
 function on(area, selector, handler) {
@@ -384,12 +522,12 @@ function render() {
   if (!item) return;
 
   if (currentMode === 'meaning') renderMeaning(area, item);
-  else if (currentMode === 'english-to-hebrew') renderEnglishToHebrew(area, item);
+  else if (currentMode === 'english-to-native') renderEnglishToNative(area, item);
   else if (currentMode === 'spelling') renderSpelling(area, item);
   else renderPronunciation(area, item);
 
   if (!SPEECH_SUPPORTED) {
-    area.insertAdjacentHTML('beforeend', '<div class="unsupported">הדפדפן הזה אינו תומך בהקראת טקסט</div>');
+    area.insertAdjacentHTML('beforeend', `<div class="unsupported">${ui().noSpeech}</div>`);
   }
 }
 
@@ -400,13 +538,13 @@ function renderMeaning(area, item) {
   const options = shuffle([item.en, ...distractors]);
 
   area.innerHTML = `
-    <div class="word-he">${escapeHtml(item.he)}</div>
+    <div class="word-native">${escapeHtml(native(item))}</div>
     <div class="options-grid">
       ${options.map(opt => `<button class="option-btn" data-en="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
     </div>
     <div class="feedback" id="feedback"></div>
     <div>
-      <button class="btn-secondary" id="next-btn" style="display:none">המילה הבאה ➔</button>
+      <button class="btn-secondary" id="next-btn" style="display:none">${ui().next}</button>
     </div>
   `;
 
@@ -433,55 +571,55 @@ function answerMeaning(btn, item) {
 
   const feedback = document.getElementById('feedback');
   feedback.className = 'feedback ' + (isCorrect ? 'ok' : 'bad');
-  feedback.innerText = isCorrect ? 'נכון!' : `לא נכון. התשובה הנכונה: ${item.en}`;
+  feedback.innerText = isCorrect ? ui().correct : ui().wrong(item.en);
 
   speak(item.en);
   updateStats();
   document.getElementById('next-btn').style.display = 'inline-block';
 }
 
-function renderEnglishToHebrew(area, item) {
-  const distractors = shuffle(words.filter(w => w.he !== item.he))
-    .filter((word, index, list) => list.findIndex(candidate => candidate.he === word.he) === index)
+function renderEnglishToNative(area, item) {
+  const distractors = shuffle(words.filter(w => native(w) !== native(item)))
+    .filter((word, index, list) => list.findIndex(candidate => native(candidate) === native(word)) === index)
     .slice(0, 3)
-    .map(w => w.he);
-  const options = shuffle([item.he, ...distractors]);
+    .map(w => native(w));
+  const options = shuffle([native(item), ...distractors]);
 
   area.innerHTML = `
     <div class="word-en">${escapeHtml(item.en)}</div>
     <div class="options-grid">
-      ${options.map(opt => `<button class="option-btn" data-he="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
+      ${options.map(opt => `<button class="option-btn" data-native="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
     </div>
     <div class="feedback" id="feedback"></div>
     <div>
-      <button class="btn-secondary" id="next-btn" style="display:none">המילה הבאה ➔</button>
+      <button class="btn-secondary" id="next-btn" style="display:none">${ui().next}</button>
     </div>
   `;
 
   area.querySelectorAll('.option-btn').forEach(btn => {
-    btn.addEventListener('click', () => answerEnglishToHebrew(btn, item));
+    btn.addEventListener('click', () => answerEnglishToNative(btn, item));
   });
   on(area, '#next-btn', nextWord);
 }
 
-function answerEnglishToHebrew(btn, item) {
+function answerEnglishToNative(btn, item) {
   if (answered) return;
   answered = true;
   attempted++;
 
   const area = document.getElementById('game-area');
-  const isCorrect = btn.dataset.he === item.he;
+  const isCorrect = btn.dataset.native === native(item);
 
   area.querySelectorAll('.option-btn').forEach(option => {
     option.disabled = true;
-    if (option.dataset.he === item.he) option.classList.add('correct');
+    if (option.dataset.native === native(item)) option.classList.add('correct');
   });
   if (!isCorrect) btn.classList.add('wrong');
   if (isCorrect) score++;
 
   const feedback = document.getElementById('feedback');
   feedback.className = 'feedback ' + (isCorrect ? 'ok' : 'bad');
-  feedback.innerText = isCorrect ? 'נכון!' : `התשובה הנכונה: ${item.he}`;
+  feedback.innerText = isCorrect ? ui().correct : ui().answerIs(native(item));
 
   speak(item.en);
   updateStats();
@@ -490,14 +628,14 @@ function answerEnglishToHebrew(btn, item) {
 
 function renderSpelling(area, item) {
   area.innerHTML = `
-    <div class="word-he">${escapeHtml(item.he)}</div>
-    <button class="audio-btn" id="speak-btn" title="האזינו להגייה">🔊</button>
-    <div class="hint">לחצו על הרמקול כדי לשמוע את המילה, והקלידו אותה למטה</div>
+    <div class="word-native">${escapeHtml(native(item))}</div>
+    <button class="audio-btn" id="speak-btn" title="${ui().speakTitle}">🔊</button>
+    <div class="hint">${ui().spellingHint}</div>
     <input type="text" id="spelling-input" autocomplete="off" autocapitalize="off" spellcheck="false"
-           placeholder="הקלידו מילה באנגלית">
+           placeholder="${ui().spellingPlaceholder}">
     <div class="feedback" id="feedback"></div>
     <div>
-      <button class="btn-main" id="primary-btn">בדיקה</button>
+      <button class="btn-main" id="primary-btn">${ui().check}</button>
     </div>
   `;
 
@@ -530,25 +668,25 @@ function onSpellingPrimary(item) {
 
   const feedback = document.getElementById('feedback');
   feedback.className = 'feedback ' + (isCorrect ? 'ok' : 'bad');
-  feedback.innerText = isCorrect ? 'נכון!' : `לא נכון. התשובה הנכונה: ${item.en}`;
+  feedback.innerText = isCorrect ? ui().correct : ui().wrong(item.en);
 
   speak(item.en);
   updateStats();
-  document.getElementById('primary-btn').innerText = 'המילה הבאה ➔';
+  document.getElementById('primary-btn').innerText = ui().next;
   document.getElementById('primary-btn').focus();
 }
 
 function renderPronunciation(area, item) {
   area.innerHTML = `
-    <div class="word-he">${escapeHtml(item.he)}</div>
+    <div class="word-native">${escapeHtml(native(item))}</div>
     <div class="word-en">${escapeHtml(item.en)}</div>
-    <button class="audio-btn" id="speak-btn" title="השמיעו את המילה">🔊</button>
-    <div class="hint">לחצו על הרמקול כדי לשמוע את המילה באנגלית</div>
-    <button class="btn-main" id="record-btn">הקלטה והשמעה חוזרת</button>
+    <button class="audio-btn" id="speak-btn" title="${ui().speakWordTitle}">🔊</button>
+    <div class="hint">${ui().pronHint}</div>
+    <button class="btn-main" id="record-btn">${ui().record}</button>
     <div class="feedback" id="record-status" aria-live="polite"></div>
     <div>
-      <button class="btn-secondary" id="previous-btn">הקודם</button>
-      <button class="btn-secondary" id="next-btn">הבא</button>
+      <button class="btn-secondary" id="previous-btn">${ui().prev}</button>
+      <button class="btn-secondary" id="next-btn">${ui().nextShort}</button>
     </div>
   `;
 
@@ -559,18 +697,19 @@ function renderPronunciation(area, item) {
 }
 
 async function recordAndReplay() {
+  const t = ui();
   const status = document.getElementById('record-status');
   const button = document.getElementById('record-btn');
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     status.className = 'feedback bad';
-    status.innerText = 'הדפדפן אינו תומך בהקלטה והשמעה חוזרת';
+    status.innerText = t.recNoSupport;
     return;
   }
 
   button.disabled = true;
   status.className = 'feedback';
-  status.innerText = 'מקליט למשך כשנייה וחצי...';
+  status.innerText = t.recRecording;
 
   let stream;
   let audioContext;
@@ -599,7 +738,7 @@ async function recordAndReplay() {
       if (sampleCount === 0) {
         audioContext.close();
         status.className = 'feedback bad';
-        status.innerText = 'לא נקלט קול. נסו שוב';
+        status.innerText = t.recNoSound;
         button.disabled = false;
         return;
       }
@@ -615,7 +754,7 @@ async function recordAndReplay() {
       if (peakLevel < 0.003) {
         audioContext.close();
         status.className = 'feedback bad';
-        status.innerText = 'לא נשמע קול מהמיקרופון. בדקו הרשאות ומיקרופון, או פתחו את התרגול ב‑Chrome';
+        status.innerText = t.recLowLevel;
         button.disabled = false;
         return;
       }
@@ -627,12 +766,12 @@ async function recordAndReplay() {
       playback.connect(audioContext.destination);
       playback.addEventListener('ended', () => {
         audioContext.close();
-        status.innerText = 'ההקלטה הסתיימה';
+        status.innerText = t.recDone;
         button.disabled = false;
       }, { once: true });
 
       status.className = 'feedback ok';
-      status.innerText = 'משמיע את ההקלטה...';
+      status.innerText = t.recPlaying;
       playback.start();
     }, 1500);
   } catch (error) {
@@ -640,18 +779,19 @@ async function recordAndReplay() {
     if (audioContext && audioContext.state !== 'closed') audioContext.close();
     status.className = 'feedback bad';
     if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
-      status.innerText = 'הגישה למיקרופון חסומה. אשרו אותה בהגדרות הדפדפן ו‑Windows, או פתחו את התרגול ב‑Chrome';
+      status.innerText = t.micBlocked;
     } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-      status.innerText = 'לא נמצא מיקרופון זמין';
+      status.innerText = t.micNotFound;
     } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-      status.innerText = 'המיקרופון בשימוש או חסום על ידי המערכת. סגרו אפליקציות אחרות ונסו שוב';
+      status.innerText = t.micBusy;
     } else {
-      status.innerText = 'לא ניתן להקליט. בדקו את חיבור המיקרופון ונסו שוב';
+      status.innerText = t.recFail;
     }
     button.disabled = false;
   }
 }
 
+applyLang();
 restart();
 </script>
 </body>
