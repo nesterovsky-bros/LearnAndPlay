@@ -36,11 +36,32 @@
     text-align: center;
   }
   .lang-switch {
+    direction: ltr;
     display: flex;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .top-row {
+    direction: ltr;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     gap: 6px;
     margin-bottom: 12px;
   }
+  .dictionary-panel {
+    margin-bottom: 16px;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 12px;
+    text-align: start;
+  }
+  .dictionary-panel[hidden] { display: none; }
+  .dictionary-panel label { font-size: 14px; font-weight: 600; }
+  .dictionary-panel input[type="file"] { display: block; max-width: 100%; margin-top: 8px; }
+  .dictionary-status { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: #6b7280; }
+  .dictionary-status.error { color: var(--error); }
   .lang-btn {
     padding: 4px 10px;
     border: 1px solid #d1d5db;
@@ -214,9 +235,16 @@
 <body>
 
 <div class="container">
-  <div class="lang-switch">
-    <button class="lang-btn" data-lang="he">עברית</button>
-    <button class="lang-btn" data-lang="ru">Русский</button>
+  <div class="top-row">
+    <div class="lang-switch" id="lang-switch"></div>
+    <button class="lang-btn" id="dictionary-toggle" type="button" aria-expanded="false" aria-controls="dictionary-panel"></button>
+  </div>
+
+  <div class="dictionary-panel" id="dictionary-panel" hidden>
+    <label for="dictionary-file" id="dictionary-label"></label>
+    <input type="file" id="dictionary-file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values">
+    <button class="btn-secondary" id="reset-dictionary" type="button"></button>
+    <div class="dictionary-status" id="dictionary-status" aria-live="polite"></div>
   </div>
 
   <div class="tabs">
@@ -235,7 +263,7 @@
 </div>
 
 <script>
-const words = [
+const DEFAULT_WORDS = [
   { en: "Listening", he: "הבנת הנשמע", ru: "Понимание на слух" },
   { en: "Kitchen", he: "מטבח", ru: "Кухня" },
   { en: "Cupboard", he: "ארון", ru: "Шкаф" },
@@ -311,7 +339,98 @@ const words = [
   { en: "Tick the two answers", he: "סמנו את שתי התשובות הנכונות", ru: "Отметьте два правильных ответа" }
 ];
 
+const WORDS_KEY = 'word-trainer-words';
+
+function validateWords(value) {
+  if (!Array.isArray(value) || value.length === 0 || value.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+    throw new Error('Expected a non-empty list of word objects.');
+  }
+  const languages = Object.keys(value[0]).filter(key => key !== 'en');
+  if (!Object.prototype.hasOwnProperty.call(value[0], 'en') || languages.length === 0) {
+    throw new Error('Each word must have an en field and at least one translation field.');
+  }
+  for (let i = 0; i < value.length; i++) {
+    for (const key of ['en', ...languages]) {
+      if (typeof value[i][key] !== 'string' || !value[i][key].trim()) {
+        throw new Error(`Word ${i + 1} must have a non-empty "${key}" value.`);
+      }
+    }
+  }
+  return { words: value.map(row => Object.fromEntries(['en', ...languages].map(key => [key, row[key].trim()]))), languages };
+}
+
+function parseCsv(text) {
+  const firstLine = text.split(/\r?\n/, 1)[0];
+  const delimiter = ['\t', ';', ','].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"' && cell.length === 0) quoted = true;
+    else if (char === delimiter) { row.push(cell.trim()); cell = ''; }
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell.trim());
+      if (row.some(value => value)) rows.push(row);
+      row = []; cell = '';
+    } else cell += char;
+  }
+  if (quoted) throw new Error('CSV contains an unclosed quoted value.');
+  row.push(cell.trim());
+  if (row.some(value => value)) rows.push(row);
+  if (rows.length < 2) throw new Error('CSV must contain a header and at least one word.');
+  const headers = rows.shift().map(header => header.replace(/^\uFEFF/, '').trim());
+  if (headers.some(header => !header) || new Set(headers).size !== headers.length) throw new Error('CSV headers must be non-empty and unique.');
+  return rows.map((values, index) => {
+    if (values.length !== headers.length) throw new Error(`CSV row ${index + 2} has a different number of columns than the header.`);
+    return Object.fromEntries(headers.map((header, column) => [header, values[column]]));
+  });
+}
+
+function loadSavedWords() {
+  const saved = localStorage.getItem(WORDS_KEY);
+  if (!saved) return validateWords(DEFAULT_WORDS);
+  try {
+    return validateWords(JSON.parse(saved));
+  } catch (error) {
+    console.error('Saved word list could not be loaded:', error);
+    return validateWords(DEFAULT_WORDS);
+  }
+}
+
+let { words, availableLangs } = (() => {
+  const loaded = loadSavedWords();
+  return { words: loaded.words, availableLangs: loaded.languages };
+})();
+
 const UI = {
+  en: {
+    dir: 'ltr', htmlLang: 'en', title: 'English Word Trainer',
+    tabs: { meaning: 'Native to English', 'english-to-native': 'English to native', spelling: 'Spelling', pronunciation: 'Pronunciation' },
+    counter: (i, n) => `Word ${i} of ${n}`, score: s => `Score: ${s}`,
+    next: 'Next word ➔', nextShort: 'Next', prev: 'Previous', correct: 'Correct!',
+    wrong: answer => `Incorrect. Correct answer: ${answer}`, answerIs: answer => `Correct answer: ${answer}`,
+    noSpeech: 'This browser does not support text-to-speech', speakTitle: 'Listen to pronunciation',
+    spellingHint: 'Press the speaker to hear the word, then type it below', spellingPlaceholder: 'Type the English word',
+    check: 'Check', pronHint: 'Press the speaker to hear the English word', speakWordTitle: 'Speak the word',
+    record: 'Record and replay', recRecording: 'Recording for about 1.5 seconds...',
+    recNoSupport: 'This browser does not support recording and replay', recNoSound: 'No sound was recorded. Try again',
+    recLowLevel: 'No sound was detected from the microphone. Check permissions and the microphone, or use Chrome',
+    recPlaying: 'Playing the recording...', recDone: 'Recording complete',
+    micBlocked: 'Microphone access is blocked. Allow it in browser and Windows settings, or use Chrome',
+    micNotFound: 'No microphone was found', micBusy: 'The microphone is busy or blocked. Close other apps and try again',
+    recFail: 'Recording failed. Check the microphone and try again',
+    dictionaryLabel: 'Load a word list (JSON or CSV with en and translation columns)',
+    resetDictionary: 'Restore built-in list', dictionaryLoaded: count => `Loaded ${count} words.`,
+    dictionaryError: 'Could not load the word list: ',
+    dictionaryToggle: 'Upload words ▾'
+  },
   he: {
     dir: 'rtl',
     htmlLang: 'he',
@@ -347,7 +466,11 @@ const UI = {
     micBlocked: 'הגישה למיקרופון חסומה. אשרו אותה בהגדרות הדפדפן ו‑Windows, או פתחו את התרגול ב‑Chrome',
     micNotFound: 'לא נמצא מיקרופון זמין',
     micBusy: 'המיקרופון בשימוש או חסום על ידי המערכת. סגרו אפליקציות אחרות ונסו שוב',
-    recFail: 'לא ניתן להקליט. בדקו את חיבור המיקרופון ונסו שוב'
+    recFail: 'לא ניתן להקליט. בדקו את חיבור המיקרופון ונסו שוב',
+    dictionaryLabel: 'טעינת רשימת מילים (JSON או CSV עם עמודות en ותרגום)',
+    resetDictionary: 'שחזור הרשימה המקורית', dictionaryLoaded: count => `נטענו ${count} מילים.`,
+    dictionaryError: 'לא ניתן לטעון את רשימת המילים: ',
+    dictionaryToggle: 'העלאת מילים ▾'
   },
   ru: {
     dir: 'ltr',
@@ -384,14 +507,19 @@ const UI = {
     micBlocked: 'Доступ к микрофону заблокирован. Разрешите его в настройках браузера и Windows или откройте тренажёр в Chrome',
     micNotFound: 'Микрофон не найден',
     micBusy: 'Микрофон занят или заблокирован системой. Закройте другие приложения и попробуйте снова',
-    recFail: 'Не удалось записать. Проверьте микрофон и попробуйте снова'
+    recFail: 'Не удалось записать. Проверьте микрофон и попробуйте снова',
+    dictionaryLabel: 'Загрузить список слов (JSON или CSV с колонками en и переводами)',
+    resetDictionary: 'Восстановить исходный список', dictionaryLoaded: count => `Загружено слов: ${count}.`,
+    dictionaryError: 'Не удалось загрузить список слов: ',
+    dictionaryToggle: 'Загрузить слова ▾'
   }
 };
 
 const SPEECH_SUPPORTED = 'speechSynthesis' in window;
 const LANG_KEY = 'word-trainer-lang';
 
-let lang = localStorage.getItem(LANG_KEY) === 'ru' ? 'ru' : 'he';
+const savedLang = localStorage.getItem(LANG_KEY);
+let lang = availableLangs.includes(savedLang) ? savedLang : availableLangs[0];
 let currentMode = 'meaning';
 let queue = [];
 let index = 0;
@@ -400,7 +528,7 @@ let answered = false;
 let attempted = 0;
 
 function ui() {
-  return UI[lang];
+  return UI[lang] || UI.en;
 }
 
 function native(item) {
@@ -444,13 +572,26 @@ function applyLang() {
   document.documentElement.lang = t.htmlLang;
   document.documentElement.dir = t.dir;
   document.title = t.title;
-  document.querySelectorAll('.lang-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.lang === lang);
+  document.getElementById('lang-switch').innerHTML = availableLangs.map(language =>
+    `<button class="lang-btn${language === lang ? ' active' : ''}" data-lang="${escapeHtml(language)}">${escapeHtml(languageName(language))}</button>`
+  ).join('');
+  document.querySelectorAll('#lang-switch .lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => setLang(btn.dataset.lang));
   });
   document.querySelectorAll('.tab').forEach(tab => {
     tab.textContent = t.tabs[tab.dataset.mode];
   });
+  document.getElementById('dictionary-label').textContent = t.dictionaryLabel;
+  document.getElementById('dictionary-toggle').textContent = t.dictionaryToggle;
+  document.getElementById('reset-dictionary').textContent = t.resetDictionary;
   updateStats();
+}
+
+function languageName(language) {
+  const knownNames = { he: 'עברית', ru: 'Русский', en: 'English' };
+  if (knownNames[language]) return knownNames[language];
+  try { return new Intl.DisplayNames([lang], { type: 'language' }).of(language) || language; }
+  catch (error) { return language; }
 }
 
 function setLang(newLang) {
@@ -474,8 +615,50 @@ document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => setMode(tab.dataset.mode));
 });
 
-document.querySelectorAll('.lang-btn').forEach(btn => {
-  btn.addEventListener('click', () => setLang(btn.dataset.lang));
+document.getElementById('dictionary-file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('dictionary-status');
+  try {
+    const text = await file.text();
+    const parsed = file.name.toLowerCase().endsWith('.json') || text.trimStart().startsWith('[')
+      ? JSON.parse(text)
+      : parseCsv(text);
+    const loaded = validateWords(parsed);
+    localStorage.setItem(WORDS_KEY, JSON.stringify(loaded.words));
+    words = loaded.words;
+    availableLangs = loaded.languages;
+    if (!availableLangs.includes(lang)) lang = availableLangs[0];
+    localStorage.setItem(LANG_KEY, lang);
+    status.className = 'dictionary-status';
+    status.textContent = ui().dictionaryLoaded(words.length);
+    applyLang();
+    restart();
+  } catch (error) {
+    status.className = 'dictionary-status error';
+    status.textContent = ui().dictionaryError + error.message;
+  }
+  event.target.value = '';
+});
+
+document.getElementById('dictionary-toggle').addEventListener('click', event => {
+  const panel = document.getElementById('dictionary-panel');
+  panel.hidden = !panel.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+});
+
+document.getElementById('reset-dictionary').addEventListener('click', () => {
+  const loaded = validateWords(DEFAULT_WORDS);
+  localStorage.removeItem(WORDS_KEY);
+  words = loaded.words;
+  availableLangs = loaded.languages;
+  if (!availableLangs.includes(lang)) lang = availableLangs[0];
+  localStorage.setItem(LANG_KEY, lang);
+  const status = document.getElementById('dictionary-status');
+  status.className = 'dictionary-status';
+  status.textContent = ui().dictionaryLoaded(words.length);
+  applyLang();
+  restart();
 });
 
 function restart() {
