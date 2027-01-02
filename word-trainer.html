@@ -225,6 +225,28 @@
     color: #6b7280;
     margin-top: 5px;
   }
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .memory-card {
+    aspect-ratio: 1;
+    padding: 4px;
+    border: 2px solid var(--primary);
+    border-radius: 10px;
+    background: var(--primary);
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .memory-card:hover:not(:disabled) { background: var(--primary-hover); }
+  .memory-card:disabled { cursor: default; }
+  .memory-card.open { background: white; color: var(--text); }
+  .memory-card.matched { background: var(--success); border-color: var(--success); }
   .unsupported {
     font-size: 13px;
     color: var(--error);
@@ -252,6 +274,7 @@
     <button class="tab" data-mode="english-to-native"></button>
     <button class="tab" data-mode="spelling"></button>
     <button class="tab" data-mode="pronunciation"></button>
+    <button class="tab" data-mode="memory"></button>
   </div>
 
   <div class="stats">
@@ -412,7 +435,7 @@ let { words, availableLangs } = (() => {
 const UI = {
   en: {
     dir: 'ltr', htmlLang: 'en', title: 'English Word Trainer',
-    tabs: { meaning: 'Native to English', 'english-to-native': 'English to native', spelling: 'Spelling', pronunciation: 'Pronunciation' },
+    tabs: { meaning: 'Native to English', 'english-to-native': 'English to native', spelling: 'Spelling', pronunciation: 'Pronunciation', memory: 'Memory' },
     counter: (i, n) => `Word ${i} of ${n}`, score: s => `Score: ${s}`,
     next: 'Next word ➔', nextShort: 'Next', prev: 'Previous', correct: 'Correct!',
     wrong: answer => `Incorrect. Correct answer: ${answer}`, answerIs: answer => `Correct answer: ${answer}`,
@@ -429,7 +452,9 @@ const UI = {
     dictionaryLabel: 'Load a word list (JSON or CSV with en and translation columns)',
     resetDictionary: 'Restore built-in list', dictionaryLoaded: count => `Loaded ${count} words.`,
     dictionaryError: 'Could not load the word list: ',
-    dictionaryToggle: 'Upload words ▾'
+    dictionaryToggle: 'Upload words ▾',
+    memoryPairs: (matched, total) => `Pairs ${matched} of ${total}`, memoryMoves: moves => `Moves: ${moves}`,
+    memoryNew: 'New round', memoryDone: 'All pairs found!'
   },
   he: {
     dir: 'rtl',
@@ -439,7 +464,8 @@ const UI = {
       'meaning': 'מעברית לאנגלית',
       'english-to-native': 'מאנגלית לעברית',
       'spelling': 'איות',
-      'pronunciation': 'הגייה'
+      'pronunciation': 'הגייה',
+      'memory': 'זיכרון'
     },
     counter: (i, n) => `מילה ${i} מתוך ${n}`,
     score: s => `ניקוד: ${s}`,
@@ -470,7 +496,9 @@ const UI = {
     dictionaryLabel: 'טעינת רשימת מילים (JSON או CSV עם עמודות en ותרגום)',
     resetDictionary: 'שחזור הרשימה המקורית', dictionaryLoaded: count => `נטענו ${count} מילים.`,
     dictionaryError: 'לא ניתן לטעון את רשימת המילים: ',
-    dictionaryToggle: 'העלאת מילים ▾'
+    dictionaryToggle: 'העלאת מילים ▾',
+    memoryPairs: (matched, total) => `זוגות ${matched} מתוך ${total}`, memoryMoves: moves => `מהלכים: ${moves}`,
+    memoryNew: 'סבב חדש', memoryDone: 'מצאתם את כל הזוגות!'
   },
   ru: {
     dir: 'ltr',
@@ -480,7 +508,8 @@ const UI = {
       'meaning': 'С русского на английский',
       'english-to-native': 'С английского на русский',
       'spelling': 'Правописание',
-      'pronunciation': 'Произношение'
+      'pronunciation': 'Произношение',
+      'memory': 'Память'
     },
     counter: (i, n) => `Слово ${i} из ${n}`,
     score: s => `Очки: ${s}`,
@@ -511,7 +540,9 @@ const UI = {
     dictionaryLabel: 'Загрузить список слов (JSON или CSV с колонками en и переводами)',
     resetDictionary: 'Восстановить исходный список', dictionaryLoaded: count => `Загружено слов: ${count}.`,
     dictionaryError: 'Не удалось загрузить список слов: ',
-    dictionaryToggle: 'Загрузить слова ▾'
+    dictionaryToggle: 'Загрузить слова ▾',
+    memoryPairs: (matched, total) => `Пары ${matched} из ${total}`, memoryMoves: moves => `Ходы: ${moves}`,
+    memoryNew: 'Новый раунд', memoryDone: 'Все пары найдены!'
   }
 };
 
@@ -526,6 +557,8 @@ let index = 0;
 let score = 0;
 let answered = false;
 let attempted = 0;
+let memory = null;
+const MEMORY_PAIRS = 8;
 
 function ui() {
   return UI[lang] || UI.en;
@@ -662,6 +695,7 @@ document.getElementById('reset-dictionary').addEventListener('click', () => {
 });
 
 function restart() {
+  memory = currentMode === 'memory' ? createMemoryRound() : null;
   queue = shuffle(words);
   index = 0;
   score = 0;
@@ -669,6 +703,69 @@ function restart() {
   answered = false;
   updateStats();
   render();
+}
+
+function createMemoryRound() {
+  const picked = shuffle(words).slice(0, MEMORY_PAIRS);
+  const cards = shuffle(picked.flatMap(item => [{ item, kind: 'en' }, { item, kind: 'native' }]));
+  return { cards, flipped: [], matchedItems: new Set(), moves: 0, busy: false, total: picked.length };
+}
+
+function memoryCardText(card) {
+  return card.kind === 'en' ? card.item.en : native(card.item);
+}
+
+function renderMemory(area) {
+  const done = memory.matchedItems.size === memory.total;
+  area.innerHTML = `
+    <div class="memory-grid">
+      ${memory.cards.map((card, i) => {
+        const matched = memory.matchedItems.has(card.item);
+        const open = matched || memory.flipped.includes(i);
+        const classes = ['memory-card', open && 'open', matched && 'matched'].filter(Boolean).join(' ');
+        return `<button class="${classes}" data-index="${i}" ${open ? 'disabled' : ''}>${open ? escapeHtml(memoryCardText(card)) : '?'}</button>`;
+      }).join('')}
+    </div>
+    <div class="feedback ${done ? 'ok' : ''}" id="feedback">${done ? ui().memoryDone : ''}</div>
+    <div>
+      <button class="btn-secondary" id="memory-new">${ui().memoryNew}</button>
+    </div>
+  `;
+
+  area.querySelectorAll('.memory-card:not(:disabled)').forEach(btn => {
+    btn.addEventListener('click', () => flipMemoryCard(Number(btn.dataset.index)));
+  });
+  on(area, '#memory-new', restart);
+}
+
+function flipMemoryCard(index) {
+  const state = memory;
+  const area = document.getElementById('game-area');
+  if (state.busy || state.flipped.includes(index)) return;
+
+  state.flipped.push(index);
+  if (state.flipped.length < 2) {
+    renderMemory(area);
+    return;
+  }
+
+  state.moves++;
+  const [first, second] = state.flipped.map(i => state.cards[i]);
+  if (first.item === second.item) {
+    state.matchedItems.add(first.item);
+    state.flipped = [];
+    speak(first.item.en);
+  } else {
+    state.busy = true;
+    window.setTimeout(() => {
+      if (memory !== state) return;
+      state.flipped = [];
+      state.busy = false;
+      renderMemory(area);
+    }, 1000 + Math.random() * 1000);
+  }
+  renderMemory(area);
+  updateStats();
 }
 
 function nextWord() {
@@ -690,6 +787,11 @@ function previousWord() {
 }
 
 function updateStats() {
+  if (currentMode === 'memory' && memory) {
+    document.getElementById('counter').innerText = ui().memoryPairs(memory.matchedItems.size, memory.total);
+    document.getElementById('score').innerText = ui().memoryMoves(memory.moves);
+    return;
+  }
   document.getElementById('counter').innerText = ui().counter(index + 1, queue.length);
   document.getElementById('score').innerText = ui().score(score);
 }
@@ -707,6 +809,7 @@ function render() {
   if (currentMode === 'meaning') renderMeaning(area, item);
   else if (currentMode === 'english-to-native') renderEnglishToNative(area, item);
   else if (currentMode === 'spelling') renderSpelling(area, item);
+  else if (currentMode === 'memory') renderMemory(area);
   else renderPronunciation(area, item);
 
   if (!SPEECH_SUPPORTED) {

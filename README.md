@@ -7,7 +7,7 @@ See https://learn-and-play.nesterovsky-arthur.workers.dev/word-trainer
 
 ## Word trainer
 
-`word-trainer.html` quizzes English words in four modes: translation from the native language, translation to it, spelling, and pronunciation (with record-and-replay).
+`word-trainer.html` quizzes English words in five modes: translation from the native language, translation to it, spelling, pronunciation (with record-and-replay), and memory (a 4×4 board of English words and their translations to match).
 
 ### Interface
 
