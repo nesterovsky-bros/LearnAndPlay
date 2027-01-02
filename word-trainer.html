@@ -278,6 +278,8 @@
     <button class="tab" data-mode="memory"></button>
   </div>
 
+  <div class="unsupported" id="audio-warning" role="status" hidden></div>
+
   <div class="stats">
     <span id="counter"></span>
     <span id="score"></span>
@@ -369,18 +371,19 @@ function validateWords(value) {
   if (!Array.isArray(value) || value.length === 0 || value.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
     throw new Error('Expected a non-empty list of word objects.');
   }
-  const languages = Object.keys(value[0]).filter(key => key !== 'en');
-  if (!Object.prototype.hasOwnProperty.call(value[0], 'en') || languages.length === 0) {
-    throw new Error('Each word must have an en field and at least one translation field.');
+  const [target, ...languages] = Object.keys(value[0]);
+  if (!target || languages.length === 0) {
+    throw new Error('Each word must have a learned-language field (first column) and at least one translation field.');
   }
+  const keys = [target, ...languages];
   for (let i = 0; i < value.length; i++) {
-    for (const key of ['en', ...languages]) {
+    for (const key of keys) {
       if (typeof value[i][key] !== 'string' || !value[i][key].trim()) {
         throw new Error(`Word ${i + 1} must have a non-empty "${key}" value.`);
       }
     }
   }
-  return { words: value.map(row => Object.fromEntries(['en', ...languages].map(key => [key, row[key].trim()]))), languages };
+  return { words: value.map(row => Object.fromEntries(keys.map(key => [key, row[key].trim()]))), target, languages };
 }
 
 function parseCsv(text) {
@@ -428,21 +431,18 @@ function loadSavedWords() {
   }
 }
 
-let { words, availableLangs } = (() => {
-  const loaded = loadSavedWords();
-  return { words: loaded.words, availableLangs: loaded.languages };
-})();
+let { words, target, languages: availableLangs } = loadSavedWords();
 
 const UI = {
   en: {
     dir: 'ltr', htmlLang: 'en', title: 'English Word Trainer',
-    tabs: { meaning: 'Native to English', 'english-to-native': 'English to native', spelling: 'Spelling', pronunciation: 'Pronunciation', memory: 'Memory' },
+    tabs: name => ({ meaning: `Native to ${name()}`, 'english-to-native': `${name()} to native`, spelling: 'Spelling', pronunciation: 'Pronunciation', memory: 'Memory' }),
     counter: (i, n) => `Word ${i} of ${n}`, score: s => `Score: ${s}`,
     next: 'Next word ➔', nextShort: 'Next', prev: 'Previous', correct: 'Correct!',
     wrong: answer => `Incorrect. Correct answer: ${answer}`, answerIs: answer => `Correct answer: ${answer}`,
     noSpeech: 'This browser does not support text-to-speech', speakTitle: 'Listen to pronunciation',
-    spellingHint: 'Press the speaker to hear the word, then type it below', spellingPlaceholder: 'Type the English word',
-    check: 'Check', pronHint: 'Press the speaker to hear the English word', speakWordTitle: 'Speak the word',
+    spellingHint: 'Press the speaker to hear the word, then type it below',     spellingPlaceholder: 'Type the word',
+    check: 'Check', pronHint: 'Press the speaker to hear the word', speakWordTitle: 'Speak the word',
     record: 'Record and replay', recRecording: 'Recording for about 1.5 seconds...',
     recNoSupport: 'This browser does not support recording and replay', recNoSound: 'No sound was recorded. Try again',
     recLowLevel: 'No sound was detected from the microphone. Check permissions and the microphone, or use Chrome',
@@ -450,10 +450,11 @@ const UI = {
     micBlocked: 'Microphone access is blocked. Allow it in browser and Windows settings, or use Chrome',
     micNotFound: 'No microphone was found', micBusy: 'The microphone is busy or blocked. Close other apps and try again',
     recFail: 'Recording failed. Check the microphone and try again',
-    dictionaryLabel: 'Load a word list (JSON or CSV with en and translation columns)',
+    dictionaryLabel: 'Load a word list (JSON or CSV; the first column is the language being learned)',
     resetDictionary: 'Restore built-in list', dictionaryLoaded: count => `Loaded ${count} words.`,
     dictionaryError: 'Could not load the word list: ',
     dictionaryToggle: 'Upload words ▾',
+    audioMissing: name => `This browser has no voice for ${name}, so words will not be spoken. Install a ${name} speech voice in your system settings.`,
     memoryPairs: (matched, total) => `Pairs ${matched} of ${total}`, memoryMoves: moves => `Moves: ${moves}`,
     memoryNew: 'New round', memoryDone: 'All pairs found!'
   },
@@ -461,13 +462,13 @@ const UI = {
     dir: 'rtl',
     htmlLang: 'he',
     title: 'מתרגל מילים באנגלית',
-    tabs: {
-      'meaning': 'מעברית לאנגלית',
-      'english-to-native': 'מאנגלית לעברית',
+    tabs: name => ({
+      'meaning': `מעברית ל${name()}`,
+      'english-to-native': `מ${name()} לעברית`,
       'spelling': 'איות',
       'pronunciation': 'הגייה',
       'memory': 'זיכרון'
-    },
+    }),
     counter: (i, n) => `מילה ${i} מתוך ${n}`,
     score: s => `ניקוד: ${s}`,
     next: 'המילה הבאה ➔',
@@ -479,9 +480,9 @@ const UI = {
     noSpeech: 'הדפדפן הזה אינו תומך בהקראת טקסט',
     speakTitle: 'האזינו להגייה',
     spellingHint: 'לחצו על הרמקול כדי לשמוע את המילה, והקלידו אותה למטה',
-    spellingPlaceholder: 'הקלידו מילה באנגלית',
+    spellingPlaceholder: 'הקלידו מילה',
     check: 'בדיקה',
-    pronHint: 'לחצו על הרמקול כדי לשמוע את המילה באנגלית',
+    pronHint: 'לחצו על הרמקול כדי לשמוע את המילה',
     speakWordTitle: 'השמיעו את המילה',
     record: 'הקלטה והשמעה חוזרת',
     recRecording: 'מקליט למשך כשנייה וחצי...',
@@ -494,10 +495,11 @@ const UI = {
     micNotFound: 'לא נמצא מיקרופון זמין',
     micBusy: 'המיקרופון בשימוש או חסום על ידי המערכת. סגרו אפליקציות אחרות ונסו שוב',
     recFail: 'לא ניתן להקליט. בדקו את חיבור המיקרופון ונסו שוב',
-    dictionaryLabel: 'טעינת רשימת מילים (JSON או CSV עם עמודות en ותרגום)',
+    dictionaryLabel: 'טעינת רשימת מילים (JSON או CSV; העמודה הראשונה היא השפה הנלמדת)',
     resetDictionary: 'שחזור הרשימה המקורית', dictionaryLoaded: count => `נטענו ${count} מילים.`,
     dictionaryError: 'לא ניתן לטעון את רשימת המילים: ',
     dictionaryToggle: 'העלאת מילים ▾',
+    audioMissing: name => `אין בדפדפן קול להקראת ${name}, ולכן המילים לא יושמעו. התקינו קול לשפה זו בהגדרות המערכת.`,
     memoryPairs: (matched, total) => `זוגות ${matched} מתוך ${total}`, memoryMoves: moves => `מהלכים: ${moves}`,
     memoryNew: 'סבב חדש', memoryDone: 'מצאתם את כל הזוגות!'
   },
@@ -505,13 +507,13 @@ const UI = {
     dir: 'ltr',
     htmlLang: 'ru',
     title: 'Тренажёр английских слов',
-    tabs: {
-      'meaning': 'С русского на английский',
-      'english-to-native': 'С английского на русский',
+    tabs: name => ({
+      'meaning': `С русского на ${name('nom')}`,
+      'english-to-native': `С ${name('gen')} на русский`,
       'spelling': 'Правописание',
       'pronunciation': 'Произношение',
       'memory': 'Память'
-    },
+    }),
     counter: (i, n) => `Слово ${i} из ${n}`,
     score: s => `Очки: ${s}`,
     next: 'Следующее слово ➔',
@@ -523,9 +525,9 @@ const UI = {
     noSpeech: 'Этот браузер не поддерживает озвучивание текста',
     speakTitle: 'Послушайте произношение',
     spellingHint: 'Нажмите на динамик, чтобы услышать слово, и напишите его ниже',
-    spellingPlaceholder: 'Введите английское слово',
+    spellingPlaceholder: 'Введите слово',
     check: 'Проверить',
-    pronHint: 'Нажмите на динамик, чтобы услышать слово по-английски',
+    pronHint: 'Нажмите на динамик, чтобы услышать слово',
     speakWordTitle: 'Послушайте слово',
     record: 'Запись и повтор',
     recRecording: 'Идёт запись около полутора секунд...',
@@ -538,10 +540,11 @@ const UI = {
     micNotFound: 'Микрофон не найден',
     micBusy: 'Микрофон занят или заблокирован системой. Закройте другие приложения и попробуйте снова',
     recFail: 'Не удалось записать. Проверьте микрофон и попробуйте снова',
-    dictionaryLabel: 'Загрузить список слов (JSON или CSV с колонками en и переводами)',
+    dictionaryLabel: 'Загрузить список слов (JSON или CSV; первая колонка — изучаемый язык)',
     resetDictionary: 'Восстановить исходный список', dictionaryLoaded: count => `Загружено слов: ${count}.`,
     dictionaryError: 'Не удалось загрузить список слов: ',
     dictionaryToggle: 'Загрузить слова ▾',
+    audioMissing: name => `В браузере нет голоса для языка «${name}», поэтому слова не будут озвучены. Установите голос для этого языка в настройках системы.`,
     memoryPairs: (matched, total) => `Пары ${matched} из ${total}`, memoryMoves: moves => `Ходы: ${moves}`,
     memoryNew: 'Новый раунд', memoryDone: 'Все пары найдены!'
   }
@@ -569,11 +572,53 @@ function native(item) {
   return item[lang];
 }
 
+function learned(item) {
+  return item[target];
+}
+
+const TARGET_NAMES = {
+  en: { en: 'English', he: 'אנגלית', ru: { nom: 'английский', gen: 'английского' } },
+  fr: { en: 'French', he: 'צרפתית', ru: { nom: 'французский', gen: 'французского' } },
+  it: { en: 'Italian', he: 'איטלקית', ru: { nom: 'итальянский', gen: 'итальянского' } },
+  de: { en: 'German', he: 'גרמנית', ru: { nom: 'немецкий', gen: 'немецкого' } },
+  ar: { en: 'Arabic', he: 'ערבית', ru: { nom: 'арабский', gen: 'арабского' } },
+  zh: { en: 'Chinese', he: 'סינית', ru: { nom: 'китайский', gen: 'китайского' } },
+  ja: { en: 'Japanese', he: 'יפנית', ru: { nom: 'японский', gen: 'японского' } },
+  es: { en: 'Spanish', he: 'ספרדית', ru: { nom: 'испанский', gen: 'испанского' } },
+  pt: { en: 'Portuguese', he: 'פורטוגזית', ru: { nom: 'португальский', gen: 'португальского' } }
+};
+const SPEECH_LOCALES = { en: 'en-US', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', ar: 'ar-SA', zh: 'zh-CN', ja: 'ja-JP', es: 'es-ES', pt: 'pt-PT' };
+
+function targetName(grammaticalCase = 'nom') {
+  const names = TARGET_NAMES[target];
+  if (!names) return target.toUpperCase();
+  const name = names[lang] ?? names.en;
+  return typeof name === 'string' ? name : name[grammaticalCase] ?? name.nom;
+}
+
+function speechLocale() {
+  return SPEECH_LOCALES[target] ?? target;
+}
+
+function hasVoiceFor(locale) {
+  const base = locale.split('-')[0].toLowerCase();
+  return window.speechSynthesis.getVoices().some(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === base);
+}
+
+function updateAudioWarning() {
+  const notice = document.getElementById('audio-warning');
+  // Voices load asynchronously; an empty list means "not known yet", so no warning.
+  const voices = SPEECH_SUPPORTED ? window.speechSynthesis.getVoices() : [];
+  const missing = voices.length > 0 && !hasVoiceFor(speechLocale());
+  notice.hidden = !missing;
+  if (missing) notice.textContent = ui().audioMissing(targetName());
+}
+
 function speak(text) {
   if (!SPEECH_SUPPORTED) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'en-US';
+  utterance.lang = speechLocale();
   utterance.rate = 0.9;
   window.speechSynthesis.speak(utterance);
 }
@@ -612,13 +657,15 @@ function applyLang() {
   document.querySelectorAll('#lang-switch .lang-btn').forEach(btn => {
     btn.addEventListener('click', () => setLang(btn.dataset.lang));
   });
+  const tabLabels = t.tabs(targetName);
   document.querySelectorAll('.tab').forEach(tab => {
-    tab.textContent = t.tabs[tab.dataset.mode];
+    tab.textContent = tabLabels[tab.dataset.mode];
   });
   document.getElementById('dictionary-label').textContent = t.dictionaryLabel;
   document.getElementById('dictionary-toggle').textContent = t.dictionaryToggle;
   document.getElementById('reset-dictionary').textContent = t.resetDictionary;
   updateStats();
+  updateAudioWarning();
 }
 
 function languageName(language) {
@@ -661,6 +708,7 @@ document.getElementById('dictionary-file').addEventListener('change', async even
     const loaded = validateWords(parsed);
     localStorage.setItem(WORDS_KEY, JSON.stringify(loaded.words));
     words = loaded.words;
+    target = loaded.target;
     availableLangs = loaded.languages;
     if (!availableLangs.includes(lang)) lang = availableLangs[0];
     localStorage.setItem(LANG_KEY, lang);
@@ -685,7 +733,8 @@ document.getElementById('reset-dictionary').addEventListener('click', () => {
   const loaded = validateWords(DEFAULT_WORDS);
   localStorage.removeItem(WORDS_KEY);
   words = loaded.words;
-  availableLangs = loaded.languages;
+  target = loaded.target;
+    availableLangs = loaded.languages;
   if (!availableLangs.includes(lang)) lang = availableLangs[0];
   localStorage.setItem(LANG_KEY, lang);
   const status = document.getElementById('dictionary-status');
@@ -708,12 +757,12 @@ function restart() {
 
 function createMemoryRound() {
   const picked = shuffle(words).slice(0, MEMORY_PAIRS);
-  const cards = shuffle(picked.flatMap(item => [{ item, kind: 'en' }, { item, kind: 'native' }]));
+  const cards = shuffle(picked.flatMap(item => [{ item, kind: 'target' }, { item, kind: 'native' }]));
   return { cards, flipped: [], matchedItems: new Set(), moves: 0, busy: false, total: picked.length };
 }
 
 function memoryCardText(card) {
-  return card.kind === 'en' ? card.item.en : native(card.item);
+  return card.kind === 'target' ? learned(card.item) : native(card.item);
 }
 
 function renderMemory(area) {
@@ -724,7 +773,7 @@ function renderMemory(area) {
         const matched = memory.matchedItems.has(card.item);
         const open = matched || memory.flipped.includes(i);
         const classes = ['memory-card', open && 'open', matched && 'matched'].filter(Boolean).join(' ');
-        return `<button class="${classes}" data-index="${i}" ${open ? 'disabled' : ''}>${open ? escapeHtml(memoryCardText(card)) : '?'}</button>`;
+        return `<button class="${classes}" dir="auto" data-index="${i}" ${open ? 'disabled' : ''}>${open ? escapeHtml(memoryCardText(card)) : '?'}</button>`;
       }).join('')}
     </div>
     <div class="feedback ${done ? 'ok' : ''}" id="feedback">${done ? ui().memoryDone : ''}</div>
@@ -755,7 +804,7 @@ function flipMemoryCard(index) {
   if (first.item === second.item) {
     state.matchedItems.add(first.item);
     state.flipped = [];
-    speak(first.item.en);
+    speak(learned(first.item));
   } else {
     state.busy = true;
     window.setTimeout(() => {
@@ -819,15 +868,15 @@ function render() {
 }
 
 function renderMeaning(area, item) {
-  const distractors = shuffle(words.filter(w => w.en !== item.en))
+  const distractors = shuffle(words.filter(w => learned(w) !== learned(item)))
     .slice(0, 3)
-    .map(w => w.en);
-  const options = shuffle([item.en, ...distractors]);
+    .map(w => learned(w));
+  const options = shuffle([learned(item), ...distractors]);
 
   area.innerHTML = `
-    <div class="word-native">${escapeHtml(native(item))}</div>
+    <div class="word-native" dir="auto">${escapeHtml(native(item))}</div>
     <div class="options-grid">
-      ${options.map(opt => `<button class="option-btn" data-en="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
+      ${options.map(opt => `<button class="option-btn" dir="auto" data-word="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
     </div>
     <div class="feedback" id="feedback"></div>
     <div>
@@ -847,20 +896,20 @@ function answerMeaning(btn, item) {
   attempted++;
 
   const area = document.getElementById('game-area');
-  const isCorrect = btn.dataset.en === item.en;
+  const isCorrect = btn.dataset.word === learned(item);
 
   area.querySelectorAll('.option-btn').forEach(b => {
     b.disabled = true;
-    if (b.dataset.en === item.en) b.classList.add('correct');
+    if (b.dataset.word === learned(item)) b.classList.add('correct');
   });
   if (!isCorrect) btn.classList.add('wrong');
   if (isCorrect) score++;
 
   const feedback = document.getElementById('feedback');
   feedback.className = 'feedback ' + (isCorrect ? 'ok' : 'bad');
-  feedback.innerText = isCorrect ? ui().correct : ui().wrong(item.en);
+  feedback.innerText = isCorrect ? ui().correct : ui().wrong(learned(item));
 
-  speak(item.en);
+  speak(learned(item));
   updateStats();
   document.getElementById('next-btn').style.display = 'inline-block';
 }
@@ -873,9 +922,9 @@ function renderEnglishToNative(area, item) {
   const options = shuffle([native(item), ...distractors]);
 
   area.innerHTML = `
-    <div class="word-en">${escapeHtml(item.en)}</div>
+    <div class="word-en" dir="auto">${escapeHtml(learned(item))}</div>
     <div class="options-grid">
-      ${options.map(opt => `<button class="option-btn" data-native="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
+      ${options.map(opt => `<button class="option-btn" dir="auto" data-native="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('')}
     </div>
     <div class="feedback" id="feedback"></div>
     <div>
@@ -908,18 +957,18 @@ function answerEnglishToNative(btn, item) {
   feedback.className = 'feedback ' + (isCorrect ? 'ok' : 'bad');
   feedback.innerText = isCorrect ? ui().correct : ui().answerIs(native(item));
 
-  speak(item.en);
+  speak(learned(item));
   updateStats();
   document.getElementById('next-btn').style.display = 'inline-block';
 }
 
 function renderSpelling(area, item) {
   area.innerHTML = `
-    <div class="word-native">${escapeHtml(native(item))}</div>
+    <div class="word-native" dir="auto">${escapeHtml(native(item))}</div>
     <button class="audio-btn" id="speak-btn" title="${ui().speakTitle}">🔊</button>
     <div class="hint">${ui().spellingHint}</div>
     <input type="text" id="spelling-input" autocomplete="off" autocapitalize="off" spellcheck="false"
-           placeholder="${ui().spellingPlaceholder}">
+           placeholder="${ui().spellingPlaceholder}" dir="auto">
     <div class="feedback" id="feedback"></div>
     <div>
       <button class="btn-main" id="primary-btn">${ui().check}</button>
@@ -930,7 +979,7 @@ function renderSpelling(area, item) {
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') onSpellingPrimary(item);
   });
-  on(area, '#speak-btn', () => speak(item.en));
+  on(area, '#speak-btn', () => speak(learned(item)));
   on(area, '#primary-btn', () => onSpellingPrimary(item));
   input.focus();
 }
@@ -950,14 +999,14 @@ function onSpellingPrimary(item) {
   attempted++;
   input.disabled = true;
 
-  const isCorrect = normalize(input.value) === normalize(item.en);
+  const isCorrect = normalize(input.value) === normalize(learned(item));
   if (isCorrect) score++;
 
   const feedback = document.getElementById('feedback');
   feedback.className = 'feedback ' + (isCorrect ? 'ok' : 'bad');
-  feedback.innerText = isCorrect ? ui().correct : ui().wrong(item.en);
+  feedback.innerText = isCorrect ? ui().correct : ui().wrong(learned(item));
 
-  speak(item.en);
+  speak(learned(item));
   updateStats();
   document.getElementById('primary-btn').innerText = ui().next;
   document.getElementById('primary-btn').focus();
@@ -965,8 +1014,8 @@ function onSpellingPrimary(item) {
 
 function renderPronunciation(area, item) {
   area.innerHTML = `
-    <div class="word-native">${escapeHtml(native(item))}</div>
-    <div class="word-en">${escapeHtml(item.en)}</div>
+    <div class="word-native" dir="auto">${escapeHtml(native(item))}</div>
+    <div class="word-en" dir="auto">${escapeHtml(learned(item))}</div>
     <button class="audio-btn" id="speak-btn" title="${ui().speakWordTitle}">🔊</button>
     <div class="hint">${ui().pronHint}</div>
     <button class="btn-main" id="record-btn">${ui().record}</button>
@@ -977,7 +1026,7 @@ function renderPronunciation(area, item) {
     </div>
   `;
 
-  on(area, '#speak-btn', () => speak(item.en));
+  on(area, '#speak-btn', () => speak(learned(item)));
   on(area, '#previous-btn', previousWord);
   on(area, '#next-btn', nextWord);
   on(area, '#record-btn', recordAndReplay);
@@ -1076,6 +1125,10 @@ async function recordAndReplay() {
     }
     button.disabled = false;
   }
+}
+
+if (SPEECH_SUPPORTED) {
+  window.speechSynthesis.addEventListener('voiceschanged', updateAudioWarning);
 }
 
 applyLang();
