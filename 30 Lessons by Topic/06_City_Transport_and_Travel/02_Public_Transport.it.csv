@@ -1,0 +1,21 @@
+it,ru,he
+autobus,Автобус,אוטובוס
+treno,Поезд,רכבת
+taxi,Такси,מונית
+metropolitana,Метро,רכבת תחתית
+tram,Трамвай,חשמלית
+biglietto,Билет,כרטיס
+biglietto di sola andata,Билет в одну сторону,כרטיס לכיוון אחד
+biglietto di andata e ritorno,Билет туда и обратно,כרטיס הלוך ושוב
+binario,Платформа,רציף
+partenza,Отправление,יציאה
+arrivo,Прибытие,הגעה
+orario,Расписание движения,לוח זמנים
+ritardo,Задержка,עיכוב
+cambio,Пересадка,החלפה
+passeggero,Пассажир,נוסע
+autista,Водитель,נהג
+posto,Сиденье,מושב
+salire,Садиться в транспорт,לעלות
+scendere,Выходить из транспорта,לרדת
+prossima fermata,Следующая остановка,התחנה הבאה

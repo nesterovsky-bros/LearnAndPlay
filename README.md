@@ -14,7 +14,7 @@ Published on https://nesterovsky-bros.github.io/LearnAndPlay/word-trainer.html
 - Language buttons (left) switch the translation language. They are built from the translation columns in the word list.
 - The first column of the word list is the language being learned (English by default). Its name is shown in the mode tabs, and words are spoken in a matching voice (English, French, Italian, German, Arabic, Chinese, Japanese, Spanish, Portuguese). Arabic and Hebrew text is displayed right-to-left automatically.
 
-Ready-made lists, each with the same 73 words translated to Russian and Hebrew: [word-list-fr.csv](word-list-fr.csv) (French), [word-list-it.csv](word-list-it.csv) (Italian), [word-list-de.csv](word-list-de.csv) (German), [word-list-ar.csv](word-list-ar.csv) (Arabic), [word-list-zh.csv](word-list-zh.csv) (Chinese), [word-list-ja.csv](word-list-ja.csv) (Japanese), [word-list-es.csv](word-list-es.csv) (Spanish), [word-list-pt.csv](word-list-pt.csv) (Portuguese).
+Ready-made lists, each with the same 73 words translated to Russian and Hebrew: [word-list-en.csv](word-list-en.csv) (English, the built-in default), [word-list-fr.csv](word-list-fr.csv) (French), [word-list-it.csv](word-list-it.csv) (Italian), [word-list-de.csv](word-list-de.csv) (German), [word-list-ar.csv](word-list-ar.csv) (Arabic), [word-list-zh.csv](word-list-zh.csv) (Chinese), [word-list-ja.csv](word-list-ja.csv) (Japanese), [word-list-es.csv](word-list-es.csv) (Spanish), [word-list-pt.csv](word-list-pt.csv) (Portuguese).
 - The "Upload words ▾" button (right) expands or collapses the upload panel.
 - In the panel, choose a JSON or CSV/TSV file to replace the word list, or press "Restore built-in list" to go back to the default words.
 
