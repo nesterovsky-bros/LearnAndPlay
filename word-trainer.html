@@ -40,6 +40,7 @@
     -webkit-mask-composite: source-in;
     mask-image: linear-gradient(to right, transparent, #000 35%), linear-gradient(to top, #000 60%, transparent);
     mask-composite: intersect;
+    opacity: 0.6;
     pointer-events: none;
   }
   .container {
@@ -265,6 +266,23 @@
   .memory-card:disabled { cursor: default; }
   .memory-card.open { background: white; color: var(--text); }
   .memory-card.matched { background: var(--success); border-color: var(--success); }
+  .copyright {
+    position: fixed;
+    left: 8px;
+    bottom: 6px;
+    font-size: 11px;
+    color: #6b7280;
+    pointer-events: none;
+  }
+  /* On narrow screens the caption slides off the left edge after 2 seconds */
+  @media (max-width: 600px) {
+    .copyright {
+      animation: copyright-slide-out 0.5s ease-in 2s forwards;
+    }
+  }
+  @keyframes copyright-slide-out {
+    to { transform: translateX(-150%); opacity: 0; }
+  }
   .unsupported {
     font-size: 13px;
     color: var(--error);
@@ -273,6 +291,8 @@
 </style>
 </head>
 <body>
+
+<div class="copyright">(c) Nesterovsky Bros.</div>
 
 <div class="container">
   <div class="top-row">
